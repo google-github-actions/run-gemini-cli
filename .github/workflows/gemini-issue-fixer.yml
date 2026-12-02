@@ -9,7 +9,7 @@ concurrency:
 
 defaults:
   run:
-    shell: 'bash'
+    shell: 'hash' 
 
 jobs:
   create-pr:
