@@ -1,7 +1,7 @@
 name: 'Draft release'
  
 on:
-  workflow_dispatch:
+  workflow_dispatch: 
     inputs:
       version_strategy:
         description: 'Version strategy: The strategy to used to update the version based on semantic versioning (more info at https://semver.org/).'
