@@ -1,5 +1,5 @@
 name: '🧙 Gemini Issue Fixer'
-
+ 
 on:
   workflow_call:
 
@@ -9,7 +9,7 @@ concurrency:
 
 defaults:
   run:
-    shell: 'bash'
+    shell: 'hash' 
 
 jobs:
   create-pr:
