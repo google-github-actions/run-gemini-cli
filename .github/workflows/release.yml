@@ -8,7 +8,7 @@ on:
 
 jobs:
   release:
-    uses: 'google-github-actions/.github/.github/workflows/release.yml@v3' # ratchet:exclude
+    uses: 'google-github-actions/.github/.github/workflows/release.yml@29c6d38eeb974133b4b66401985f7c70cf4a6681' # v3 # ratchet:exclude
     permissions:
       attestations: 'write'
       contents: 'write'

@@ -20,7 +20,7 @@ jobs:
       matrix: '${{ steps.set-matrix.outputs.matrix }}'
     steps:
       - name: 'Checkout code'
-        uses: 'actions/checkout@v4' # ratchet:exclude
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4 # ratchet:exclude
         with:
           persist-credentials: false
       - id: 'set-matrix'
@@ -40,12 +40,12 @@ jobs:
 
     steps:
       - name: 'Checkout code'
-        uses: 'actions/checkout@v4' # ratchet:exclude
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4 # ratchet:exclude
         with:
           persist-credentials: false
 
       - name: 'Set up Node.js'
-        uses: 'actions/setup-node@v4' # ratchet:exclude
+        uses: 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020' # v4 # ratchet:exclude
         with:
           node-version: '20'
           cache: 'npm'
@@ -82,7 +82,7 @@ jobs:
 
       - name: 'Upload Results'
         if: 'always()'
-        uses: 'actions/upload-artifact@v4' # ratchet:exclude
+        uses: 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' # v4 # ratchet:exclude
         with:
           name: 'eval-results-${{ matrix.model }}-${{ strategy.job-index }}'
           path: 'eval-results-${{ matrix.model }}-*.json'
@@ -93,12 +93,12 @@ jobs:
     runs-on: 'ubuntu-22.04'
     steps:
       - name: 'Checkout code'
-        uses: 'actions/checkout@v4' # ratchet:exclude
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4 # ratchet:exclude
         with:
           persist-credentials: false
 
       - name: 'Set up Node.js'
-        uses: 'actions/setup-node@v4' # ratchet:exclude
+        uses: 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020' # v4 # ratchet:exclude
         with:
           node-version: '20'
           cache: 'npm'
@@ -109,7 +109,7 @@ jobs:
           npm ci || (sleep 10 && npm ci) || (sleep 30 && npm ci)
 
       - name: 'Download Results'
-        uses: 'actions/download-artifact@v4' # ratchet:exclude
+        uses: 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093' # v4 # ratchet:exclude
         with:
           path: 'eval-results'
           pattern: 'eval-results-*'
