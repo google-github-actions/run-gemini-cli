@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -17,7 +18,7 @@ import {
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as planVerifierModule from '../scripts/resolve-approved-plan.mjs';
 import {
@@ -76,6 +77,8 @@ const INVOKE_TOMLS = [
   'examples/workflows/gemini-assistant/gemini-invoke.toml',
 ] as const;
 
+const WORKFLOW_DIRS = ['.github/workflows', 'examples/workflows'] as const;
+
 const REQUIRED_PR_FLOW_MCP_TOOLS = [
   'add_issue_comment',
   'create_branch',
@@ -109,46 +112,90 @@ function readRepoFile(relativePath: string): string {
   return readFileSync(resolve(REPO_ROOT, relativePath), 'utf-8');
 }
 
+function extractEmbeddedSettingsBlocks(
+  workflowYaml: string,
+): WorkflowGeminiSettings[] {
+  const lines = workflowYaml.split(/\r?\n/);
+  const blocks: WorkflowGeminiSettings[] = [];
+
+  for (let start = 0; start < lines.length; start++) {
+    if (!/^\s*settings:\s*\|-\s*$/.test(lines[start])) {
+      continue;
+    }
+
+    const keyIndent = lines[start].match(/^(\s*)/)?.[1].length ?? 0;
+    const blockLines: string[] = [];
+
+    for (let i = start + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim() === '') {
+        blockLines.push('');
+        continue;
+      }
+      const indent = line.match(/^(\s*)/)?.[1].length ?? 0;
+      if (indent <= keyIndent) {
+        break;
+      }
+      blockLines.push(line);
+    }
+
+    const minBlockIndent = Math.min(
+      ...blockLines
+        .filter((line) => line.trim().length > 0)
+        .map((line) => line.match(/^(\s*)/)?.[1].length ?? 0),
+    );
+
+    const rawJson = blockLines
+      .map((line) =>
+        line.length >= minBlockIndent ? line.slice(minBlockIndent) : line,
+      )
+      .join('\n');
+
+    blocks.push(JSON.parse(rawJson) as WorkflowGeminiSettings);
+  }
+
+  return blocks;
+}
+
 function extractEmbeddedSettingsJson(
   workflowYaml: string,
 ): WorkflowGeminiSettings {
-  const lines = workflowYaml.split(/\r?\n/);
-  const settingsLineIndex = lines.findIndex((line) =>
-    /^\s*settings:\s*\|-\s*$/.test(line),
-  );
-  if (settingsLineIndex === -1) {
+  const [settings] = extractEmbeddedSettingsBlocks(workflowYaml);
+  if (!settings) {
     throw new Error('Could not locate literal block scalar `settings: |-`');
   }
+  return settings;
+}
 
-  const keyIndent = lines[settingsLineIndex].match(/^(\s*)/)?.[1].length ?? 0;
-  const blockLines: string[] = [];
-
-  for (let i = settingsLineIndex + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.trim() === '') {
-      blockLines.push('');
-      continue;
-    }
-    const indent = line.match(/^(\s*)/)?.[1].length ?? 0;
-    if (indent <= keyIndent) {
-      break;
-    }
-    blockLines.push(line);
-  }
-
-  const minBlockIndent = Math.min(
-    ...blockLines
-      .filter((line) => line.trim().length > 0)
-      .map((line) => line.match(/^(\s*)/)?.[1].length ?? 0),
+function readWorkflowSettingsBlocks(
+  workflowPath: string,
+): WorkflowGeminiSettings[] {
+  // GitHub expressions (`${{ ... }}`, possibly spanning lines) are resolved by
+  // Actions at runtime; replace them so the embedded settings JSON can be parsed.
+  return extractEmbeddedSettingsBlocks(
+    readRepoFile(workflowPath).replace(/\$\{\{[\s\S]*?\}\}/g, 'null'),
   );
+}
 
-  const rawJson = blockLines
-    .map((line) =>
-      line.length >= minBlockIndent ? line.slice(minBlockIndent) : line,
+function readGithubMcpServers(workflowPath: string): McpServerSettings[] {
+  return readWorkflowSettingsBlocks(workflowPath).flatMap((settings) => {
+    const server = settings.mcpServers?.['github'];
+    return server ? [server] : [];
+  });
+}
+
+function listWorkflowsWithGithubMcpServer(): string[] {
+  return WORKFLOW_DIRS.flatMap((dir) =>
+    readdirSync(resolve(REPO_ROOT, dir), { encoding: 'utf-8', recursive: true })
+      .filter((entry) => /\.ya?ml$/.test(entry))
+      .map((entry) => `${dir}/${entry.split(sep).join('/')}`),
+  )
+    .filter(
+      (workflowPath) =>
+        readRepoFile(workflowPath).includes('"mcpServers"') &&
+        readGithubMcpServers(workflowPath).length > 0,
     )
-    .join('\n');
-
-  return JSON.parse(rawJson) as WorkflowGeminiSettings;
+    .sort();
 }
 
 function createIssueCommentEvent(overrides?: {
@@ -287,6 +334,60 @@ describe('gemini-plan-execute static security invariants', () => {
     expect(Object.keys(planVerifierModule).sort()).toEqual(
       declaredValueExports,
     );
+  });
+});
+
+describe('github MCP server tool allowlists', () => {
+  const workflows = listWorkflowsWithGithubMcpServer();
+
+  it('discovers the workflows that configure the github MCP server', () => {
+    expect(workflows).toEqual(
+      expect.arrayContaining([
+        '.github/workflows/gemini-issue-fixer.yml',
+        ...PLAN_EXECUTE_WORKFLOWS,
+      ]),
+    );
+  });
+
+  it.each(workflows)('declares a non-empty includeTools list in %s', (path) => {
+    const servers = readGithubMcpServers(path);
+    expect(servers.length).toBeGreaterThan(0);
+
+    for (const server of servers) {
+      const includeTools: unknown = server.includeTools;
+      expect(Array.isArray(includeTools)).toBe(true);
+      const tools = includeTools as unknown[];
+      expect(tools.length).toBeGreaterThan(0);
+      for (const tool of tools) {
+        expect(typeof tool).toBe('string');
+        expect((tool as string).trim()).not.toBe('');
+      }
+    }
+  });
+
+  it('limits gemini-issue-fixer to the branch and pull request tools', () => {
+    const workflowPath = '.github/workflows/gemini-issue-fixer.yml';
+    const servers = readGithubMcpServers(workflowPath);
+    expect(servers).toHaveLength(1);
+    const includeTools = servers[0].includeTools ?? [];
+
+    expect(includeTools).toEqual(
+      expect.arrayContaining([...REQUIRED_PR_FLOW_MCP_TOOLS]),
+    );
+    expect(
+      DISALLOWED_PLAN_EXECUTE_MCP_TOOLS.filter((tool) =>
+        includeTools.includes(tool),
+      ),
+    ).toEqual([]);
+
+    const yaml = readRepoFile(workflowPath);
+    expect(yaml).toContain("uses: './'");
+    expect(yaml).toContain(
+      "ref: '${{ github.event.repository.default_branch }}'",
+    );
+    expect(
+      readRepoFile('.github/commands/gemini-issue-fixer.toml'),
+    ).not.toContain('update_issue');
   });
 });
 

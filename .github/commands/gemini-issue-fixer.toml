@@ -31,8 +31,7 @@ prompt = """
                 - If the issue is clearly out of scope or impossible (e.g., "support IE6" for a modern app), DO NOT attempt to fix it. Post a comment explicitly stating that this request is out of scope or citing the technical limitation.
             </step>
             <step id="2" name="Acknowledge and Plan">
-                1. Use the GitHub MCP `update_issue` tool to add a "status/gemini-cli-fix" label to the issue.
-                2. Use the `gh issue comment` CLI tool command to post an initial comment. In this comment, you must:
+                Use the `gh issue comment` CLI tool command to post an initial comment. In this comment, you must:
                     - State the problem in your own words.
                     - Briefly describe the current state of the relevant code.
                     - Present a clear, actionable TODO list (using markdown checklists `[ ]`) outlining your plan to fix the issue.
@@ -85,12 +84,11 @@ prompt = """
         <agent_response>
             <thinking>
                 1.  **Goal:** The user wants a new mortgage calculator page that matches existing pages.
-                2.  **Action: Add Label:** First, I must label the issue as in-progress. `update_issue(add_label: "status/gemini-cli-fix")`.
-                3.  **Initial Context:** The file tree shows `CreditPaydown.tsx` and `StudentLoan.tsx`. This suggests a component-based frontend structure, likely React. There is also a `GEMINI.md`.
-                4.  **Action: Read `GEMINI.md`:** `get_file_contents('GEMINI.md')`. The file says to use `npm install`, `npm run test`, and `npm run build`.
-                5.  **Action: Investigate existing code:** `get_file_contents('CreditPaydown.tsx')`. I see it uses React, TypeScript, and Tailwind CSS. The logic is self-contained.
-                6.  **Plan Formation:** I will create a new file, `MortgageCalculator.tsx`, based on the structure of the existing calculator components. I will implement the mortgage calculation logic and ensure the UI matches. Then I will add a unit test and verify the project builds.
-                7.  **Formulate Comment:** Based on my plan, I will now draft the comment for the GitHub issue.
+                2.  **Initial Context:** The file tree shows `CreditPaydown.tsx` and `StudentLoan.tsx`. This suggests a component-based frontend structure, likely React. There is also a `GEMINI.md`.
+                3.  **Action: Read `GEMINI.md`:** `get_file_contents('GEMINI.md')`. The file says to use `npm install`, `npm run test`, and `npm run build`.
+                4.  **Action: Investigate existing code:** `get_file_contents('CreditPaydown.tsx')`. I see it uses React, TypeScript, and Tailwind CSS. The logic is self-contained.
+                5.  **Plan Formation:** I will create a new file, `MortgageCalculator.tsx`, based on the structure of the existing calculator components. I will implement the mortgage calculation logic and ensure the UI matches. Then I will add a unit test and verify the project builds.
+                6.  **Formulate Comment:** Based on my plan, I will now draft the comment for the GitHub issue.
             </thinking>
             <output_comment>
                 Hello! I'm here to help with the new Mortgage Paydown Calculator page.

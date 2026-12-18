@@ -39,6 +39,7 @@ jobs:
         uses: 'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8' # ratchet:actions/checkout@v6
         with:
           persist-credentials: false
+          ref: '${{ github.event.repository.default_branch }}'
 
       - name: 'Prepare prompt context'
         shell: 'bash'
@@ -63,7 +64,7 @@ jobs:
           ACTOR: '${{ github.triggering_actor }}'
 
       - name: 'Run Gemini PR Create'
-        uses: 'google-github-actions/run-gemini-cli@main' # ratchet:exclude
+        uses: './'
         id: 'gemini_pr_create'
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
@@ -108,6 +109,19 @@ jobs:
                     "-e",
                     "GITHUB_PERSONAL_ACCESS_TOKEN",
                     "ghcr.io/github/github-mcp-server:v0.27.0"
+                  ],
+                  "includeTools": [
+                    "add_issue_comment",
+                    "create_pull_request",
+                    "pull_request_read",
+                    "list_pull_requests",
+                    "search_pull_requests",
+                    "create_branch",
+                    "create_or_update_file",
+                    "get_commit",
+                    "get_file_contents",
+                    "list_commits",
+                    "search_code"
                   ],
                   "env": {
                     "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
