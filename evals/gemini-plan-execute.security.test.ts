@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -17,7 +18,7 @@ import {
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as planVerifierModule from '../scripts/resolve-approved-plan.mjs';
 import {
@@ -75,6 +76,8 @@ const INVOKE_TOMLS = [
   '.github/commands/gemini-invoke.toml',
   'examples/workflows/gemini-assistant/gemini-invoke.toml',
 ] as const;
+
+const WORKFLOW_DIRS = ['.github/workflows', 'examples/workflows'] as const;
 
 const REQUIRED_PR_FLOW_MCP_TOOLS = [
   'add_issue_comment',
@@ -149,6 +152,28 @@ function extractEmbeddedSettingsJson(
     .join('\n');
 
   return JSON.parse(rawJson) as WorkflowGeminiSettings;
+}
+
+function readWorkflowSettings(workflowPath: string): WorkflowGeminiSettings {
+  // GitHub expressions (`${{ ... }}`) are resolved by Actions at runtime;
+  // replace them so the embedded settings JSON can be parsed.
+  return extractEmbeddedSettingsJson(
+    readRepoFile(workflowPath).replace(/\$\{\{.*?\}\}/g, 'null'),
+  );
+}
+
+function listWorkflowsWithGithubMcpServer(): string[] {
+  return WORKFLOW_DIRS.flatMap((dir) =>
+    readdirSync(resolve(REPO_ROOT, dir), { encoding: 'utf-8', recursive: true })
+      .filter((entry) => entry.endsWith('.yml'))
+      .map((entry) => `${dir}/${entry.split(sep).join('/')}`),
+  )
+    .filter(
+      (workflowPath) =>
+        readRepoFile(workflowPath).includes('"mcpServers"') &&
+        readWorkflowSettings(workflowPath).mcpServers?.['github'] !== undefined,
+    )
+    .sort();
 }
 
 function createIssueCommentEvent(overrides?: {
@@ -287,6 +312,40 @@ describe('gemini-plan-execute static security invariants', () => {
     expect(Object.keys(planVerifierModule).sort()).toEqual(
       declaredValueExports,
     );
+  });
+});
+
+describe('github MCP server tool allowlists', () => {
+  const workflows = listWorkflowsWithGithubMcpServer();
+
+  it('discovers the workflows that configure the github MCP server', () => {
+    expect(workflows).toEqual(
+      expect.arrayContaining([
+        '.github/workflows/gemini-issue-fixer.yml',
+        ...PLAN_EXECUTE_WORKFLOWS,
+      ]),
+    );
+  });
+
+  it.each(workflows)('declares a non-empty includeTools list in %s', (path) => {
+    const includeTools =
+      readWorkflowSettings(path).mcpServers?.['github']?.includeTools ?? [];
+    expect(includeTools.length).toBeGreaterThan(0);
+  });
+
+  it('limits gemini-issue-fixer to the branch and pull request tools', () => {
+    const includeTools =
+      readWorkflowSettings('.github/workflows/gemini-issue-fixer.yml')
+        .mcpServers?.['github']?.includeTools ?? [];
+
+    expect(includeTools).toEqual(
+      expect.arrayContaining([...REQUIRED_PR_FLOW_MCP_TOOLS]),
+    );
+    expect(
+      DISALLOWED_PLAN_EXECUTE_MCP_TOOLS.filter((tool) =>
+        includeTools.includes(tool),
+      ),
+    ).toEqual([]);
   });
 });
 
