@@ -39,6 +39,7 @@ jobs:
         uses: 'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8' # ratchet:actions/checkout@v6
         with:
           persist-credentials: false
+          ref: '${{ github.event.repository.default_branch }}'
 
       - name: 'Prepare prompt context'
         shell: 'bash'
@@ -63,7 +64,7 @@ jobs:
           ACTOR: '${{ github.triggering_actor }}'
 
       - name: 'Run Gemini PR Create'
-        uses: 'google-github-actions/run-gemini-cli@main' # ratchet:exclude
+        uses: './'
         id: 'gemini_pr_create'
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
