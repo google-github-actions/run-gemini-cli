@@ -1,5 +1,5 @@
 name: '📋 Gemini Scheduled Issue Triage'
-
+ 
 on:
   schedule:
     - cron: '0 * * * *' # Runs every hour
