@@ -38,7 +38,7 @@ jobs:
           permission-pull-requests: 'write'
 
       - name: 'Checkout Code'
-        uses: 'actions/checkout@v4' # ratchet:exclude
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4 # ratchet:exclude
         with:
           persist-credentials: false
 
